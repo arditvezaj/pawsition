@@ -41,3 +41,7 @@ export const saveBoard = (id: string, board: SavedBoard) => write(`board-${id}`,
 
 export const loadSoundOn = () => read<boolean>('sound', true);
 export const saveSoundOn = (on: boolean) => write('sound', on);
+
+/** The difficulty last chosen on the home screen. */
+export const loadDifficulty = () => read<number>('difficulty', 0);
+export const saveDifficulty = (difficulty: number) => write('difficulty', difficulty);

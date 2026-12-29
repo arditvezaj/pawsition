@@ -5,6 +5,7 @@ import { test } from 'node:test';
 import { CROSS, EMPTY, PET, conflicts, findHint, gameReducer, isSolved, newGame, petsHome, problem, type Mark } from './board.ts';
 import { gardenShape } from '../screens/play/garden-shape.ts';
 import { dailySize, dateKey, streak } from './daily.ts';
+import { DIFFICULTIES, currentPlace, nextLevel, placeOf } from './difficulty.ts';
 import { generatePuzzle } from './generator.ts';
 import { HABITS, isWater } from './habits.ts';
 import { solveByLogic } from './logic.ts';
@@ -281,6 +282,37 @@ test('garden outlines are closed and stay inside their squares', () => {
       assert.equal(path.match(/M/g)!.length, path.match(/Z/g)!.length);
     }
   }
+});
+
+test('every level is in exactly one difficulty, and difficulties never overlap', () => {
+  const all = DIFFICULTIES.flatMap((d) => [...d.ids]);
+  assert.deepEqual([...all].sort((a, b) => a - b), levels.map((_, i) => i + 1));
+  const board = (id: number) => levels[id - 1];
+  const hard = (id: number) => solveByLogic(board(id)).difficulty;
+  DIFFICULTIES.slice(1).forEach(({ ids }, i) => {
+    for (const lower of DIFFICULTIES[i].ids) {
+      for (const upper of ids) {
+        assert.ok(board(lower).size <= board(upper).size, `${lower} is bigger than ${upper}`);
+        // Small boards that teach a new pet are the one exception.
+        if (board(lower).size === board(upper).size && board(lower).size > 6) {
+          assert.ok(hard(lower) <= hard(upper), `${lower} is harder than ${upper}`);
+        }
+      }
+    }
+  });
+});
+
+test('the current level is the first unsolved one, and next skips solved levels', () => {
+  const easy = DIFFICULTIES[0].ids;
+  const solved = new Set([easy[0], easy[1], easy[3]].map(String));
+  assert.equal(currentPlace(0, solved), 2);
+  assert.equal(currentPlace(1, solved), 0, 'each difficulty keeps its own place');
+  assert.deepEqual(placeOf(easy[3]), { difficulty: 0, place: 3 });
+  assert.equal(nextLevel(easy[2], solved), String(easy[4]));
+  assert.equal(nextLevel(easy.at(-1)!, solved), String(easy[2]), 'goes back to a skipped level');
+  const most = new Set(easy.slice(0, -1).map(String));
+  assert.equal(nextLevel(easy.at(-1)!, most), null);
+  assert.equal(currentPlace(0, new Set(easy.map(String))), null);
 });
 
 test('streak survives an unsolved today and stops at a gap', () => {

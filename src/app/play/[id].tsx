@@ -3,10 +3,11 @@ import { useEffect, useMemo } from 'react';
 
 import { findEntry, prepare } from '@/game/catalog';
 import { Play } from '@/screens/play';
+import { loadSolved } from '@/storage';
 
 export default function PlayRoute() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const entry = useMemo(() => findEntry(id), [id]);
+  const entry = useMemo(() => findEntry(id, loadSolved()), [id]);
   const upcoming = entry?.next;
   useEffect(() => (upcoming ? prepare(upcoming) : undefined), [upcoming]);
   if (!entry) return <Redirect href="/" />;
@@ -23,7 +24,7 @@ export default function PlayRoute() {
         id={id}
         puzzle={puzzle}
         keep={!id.startsWith('surprise-')}
-        nextLabel={next ? (id.startsWith('surprise-') ? 'Another one' : 'Next level') : 'All puzzles'}
+        nextLabel={next ? (id.startsWith('surprise-') ? 'Another one' : 'Next level') : 'Home'}
         onNext={() => (next ? router.replace(`/play/${next}`) : goHome())}
       />
     </>
