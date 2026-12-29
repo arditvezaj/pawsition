@@ -3,21 +3,25 @@ import { Pressable, StyleSheet } from 'react-native';
 import Animated from 'react-native-reanimated';
 
 import { pressMotion } from '@/motion';
+import { playSound, type SoundName } from '@/sound';
 import { useTheme } from '@/theme';
 
 import { Icon } from './icon';
 import type { IconName } from './pictures';
 
-type Props = { icon: IconName; label: string; onPress: () => void };
+type Props = { icon: IconName; label: string; onPress: () => void; sound?: SoundName | null };
 
-export function RoundButton({ icon, label, onPress }: Props) {
+export function RoundButton({ icon, label, onPress, sound = 'button' }: Props) {
   const theme = useTheme();
   const [pressed, setPressed] = useState(false);
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={label}
-      onPress={onPress}
+      onPress={() => {
+        if (sound) playSound(sound);
+        onPress();
+      }}
       onPressIn={() => setPressed(true)}
       onPressOut={() => setPressed(false)}>
       <Animated.View

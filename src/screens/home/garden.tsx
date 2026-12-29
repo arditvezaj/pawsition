@@ -8,7 +8,7 @@ import Animated, { useReducedMotion, useSharedValue } from 'react-native-reanima
 import { scheduleOnRN } from 'react-native-worklets';
 
 import { GARDEN, GARDEN_LAYOUT } from '@/components/pictures';
-import { playHop, readyHops } from '@/sound';
+import { playCall, readyHome } from '@/sound';
 
 import { GardenPet, type Poke } from './garden-pet';
 
@@ -40,11 +40,11 @@ export function Garden({ style }: { style?: StyleProp<ViewStyle> }) {
   const last = useSharedValue({ x: 0, y: 0 });
   const lastTouch = useRef(0);
 
-  useEffect(readyHops, []);
+  useEffect(readyHome, []);
 
   const greet = (pet: number) => {
     lastTouch.current = Date.now();
-    playHop(pet);
+    playCall(PETS[pet].name);
     if (Platform.OS !== 'web') void Haptics.selectionAsync();
   };
 

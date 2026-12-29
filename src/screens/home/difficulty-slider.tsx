@@ -37,7 +37,7 @@ export function DifficultySlider({ value, solved, onChange }: Props) {
 
   const pick = (difficulty: number) => {
     if (difficulty === value) return;
-    playSound('button');
+    playSound('slide');
     if (Platform.OS !== 'web') void Haptics.selectionAsync();
     onChange(difficulty);
   };

@@ -11,10 +11,11 @@ import { SoundButton } from '@/components/sound-button';
 import { CROSS, conflicts, gameReducer, isSolved, newGame, petsHome, problem } from '@/game/board';
 import { HABIT_TEXT, petAt } from '@/game/habits';
 import { noHintsText } from '@/game/help';
+import { petName } from '@/game/names';
 import { earnedText, progressText, winTitle } from '@/game/praise';
 import type { Puzzle } from '@/game/puzzle';
 import { loadBoard, saveBoard, saveSolved } from '@/storage';
-import { playFound, playSound, readySounds } from '@/sound';
+import { playFound, playSound, readyPuzzle } from '@/sound';
 import { MAX_WIDTH, font, space, useTheme } from '@/theme';
 
 import { BoardView } from './board-view';
@@ -102,13 +103,13 @@ export function Play({ id, title, puzzle, keep, nextLabel, onNext, onHome }: Pro
     };
   }, [flushSave]);
 
-  useEffect(() => readySounds(puzzle.size), [puzzle]);
+  useEffect(() => readyPuzzle(puzzle.colors.map(petName)), [puzzle]);
 
   useEffect(() => {
     if (!found) return;
-    playFound(found.count);
+    playFound(petAt(puzzle, found.cell), found.count);
     buzz(() => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium));
-  }, [found]);
+  }, [found, puzzle]);
 
   useEffect(() => {
     if (!celebrate) return;
@@ -127,7 +128,7 @@ export function Play({ id, title, puzzle, keep, nextLabel, onNext, onHome }: Pro
 
   useEffect(() => {
     if (hint) playSound('hint');
-    else if (outOfHints) playSound('button');
+    else if (outOfHints) playSound('empty');
   }, [hint, outOfHints]);
 
   /** Marks tick softly, whether tapped or drawn. */
@@ -276,10 +277,18 @@ export function Play({ id, title, puzzle, keep, nextLabel, onNext, onHome }: Pro
                   compact={compact}
                   icon="restart"
                   tint="blue"
+                  sound="sweep"
                   label="Play again"
                   onPress={() => dispatch({ type: 'restart' })}
                 />
-                <IconButton compact={compact} icon="next" tint="green" label={nextLabel} onPress={onNext} />
+                <IconButton
+                  compact={compact}
+                  icon="next"
+                  tint="green"
+                  sound="open"
+                  label={nextLabel}
+                  onPress={onNext}
+                />
               </>
             ) : lost ? (
               <>
@@ -288,6 +297,7 @@ export function Play({ id, title, puzzle, keep, nextLabel, onNext, onHome }: Pro
                   compact={compact}
                   icon="restart"
                   tint="green"
+                  sound="sweep"
                   label="Restart"
                   onPress={() => dispatch({ type: 'restart' })}
                 />
@@ -315,6 +325,7 @@ export function Play({ id, title, puzzle, keep, nextLabel, onNext, onHome }: Pro
                   compact={compact}
                   icon="undo"
                   tint="blue"
+                  sound="undo"
                   label="Undo"
                   disabled={game.history.length === 0}
                   onPress={() => dispatch({ type: 'undo' })}
@@ -323,12 +334,13 @@ export function Play({ id, title, puzzle, keep, nextLabel, onNext, onHome }: Pro
                   compact={compact}
                   icon="clear"
                   tint="pink"
+                  sound="sweep"
                   label="Clear"
                   onPress={() => dispatch({ type: 'clear' })}
                 />
                 <IconButton
                   compact={compact}
-                  quiet
+                  sound={null}
                   icon="hint"
                   tint="yellow"
                   label={`Hint ${help.left}/${help.max}`}

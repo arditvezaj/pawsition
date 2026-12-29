@@ -12,6 +12,7 @@ import { prepare, surpriseId } from '@/game/catalog';
 import { dateKey, streak } from '@/game/daily';
 import { DIFFICULTIES, currentPlace } from '@/game/difficulty';
 import { EASE_OUT, arrive } from '@/motion';
+import { playSound } from '@/sound';
 import { loadDifficulty, loadSolved, saveDifficulty } from '@/storage';
 import { MAX_WIDTH, font, space, useTheme } from '@/theme';
 
@@ -88,7 +89,10 @@ export function Home() {
             difficulty={difficulty}
             solved={solved}
             reduced={reduced}
-            onOpen={(level) => router.push(`/play/${level}`)}
+            onOpen={(level) => {
+              playSound('open');
+              router.push(`/play/${level}`);
+            }}
           />
           <DifficultySlider value={difficulty} solved={solved} onChange={choose} />
         </View>
@@ -97,6 +101,7 @@ export function Home() {
           <IconButton
             icon="calendar"
             tint="coral"
+            sound="open"
             label={dailyDone ? 'Today: done' : 'Today'}
             onPress={() => router.push(`/play/${dailyId}`)}
           />
@@ -104,6 +109,7 @@ export function Home() {
             <IconButton
               icon="next"
               tint="green"
+              sound="open"
               label={`Play ${name} ${place + 1}`}
               onPress={() => router.push(`/play/${ids[place]}`)}
             />
@@ -111,6 +117,7 @@ export function Home() {
             <IconButton
               icon="next"
               tint="green"
+              sound="slide"
               label={`Try ${harder.name}`}
               onPress={() => choose(difficulty + 1)}
             />
@@ -118,6 +125,7 @@ export function Home() {
             <IconButton
               icon="restart"
               tint="green"
+              sound="open"
               label="Replay"
               onPress={() => router.push(`/play/${ids[0]}`)}
             />
@@ -125,6 +133,7 @@ export function Home() {
           <IconButton
             icon="gift"
             tint="purple"
+            sound="open"
             label="Surprise"
             onPress={() => router.push(`/play/${nextSurprise}`)}
           />

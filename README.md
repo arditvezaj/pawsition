@@ -33,7 +33,7 @@ Scan the QR code with Expo Go on a phone, or press `w` for the browser.
 ## Pictures and sounds
 
 - `tools/render-3d`: the 3D models of the pets, icons, garden scene and app icon. To change one, edit it, then run `npm install` and `npm run render` in that folder. It needs Google Chrome.
-- `node tools/make-sounds.mjs`: makes every sound in `assets/sounds`
+- `node tools/make-sounds.mjs`: makes every sound in `assets/sounds`. Pet calls start with `pet-`
 - `assets/icon-monochrome.svg`: the drawing behind Android's one-colour icon
 
 Changing the generator changes future daily puzzles, and today's puzzle if it is already out.
