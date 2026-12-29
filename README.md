@@ -1,6 +1,8 @@
 # Pawsition
 
-A pet logic puzzle built with Expo. Put one pet in every row, column and garden, with no two pets touching. You have three hearts: each pet in a wrong square costs one, leaves a red cross there, and losing all three means a restart. Each puzzle has 1 to 4 hints depending on how hard it is, and finding three pets in a row earns a used one back. The 40 levels are split into Easy, Medium, Hard and Expert, and some add pets with habits, such as an owl that only lives on the edge.
+[![CI](https://github.com/arditvezaj/pawsition/actions/workflows/ci.yml/badge.svg)](https://github.com/arditvezaj/pawsition/actions/workflows/ci.yml)
+
+A pet logic puzzle built with React Native, Expo SDK 58 and TypeScript. Put one pet in every row, column and garden, with no two pets touching. You have three hearts: each pet in a wrong square costs one, leaves a red cross there, and losing all three means a restart. Each puzzle has 1 to 4 hints depending on how hard it is, and finding three pets in a row earns a used one back. The 40 levels are split into Easy, Medium, Hard and Expert, and some add pets with habits, such as an owl that only lives on the edge.
 
 ## Run it
 
