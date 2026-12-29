@@ -24,5 +24,8 @@ export function progressText(pet: PetName, left: number): string {
   return `The ${pet} is home. ${left} more to find, keep going!`;
 }
 
+export const earnedText = (pet: PetName, left: number) =>
+  `The ${pet} is home, and you earned a hint! ${left === 1 ? 'Just one more' : `${left} more`} to find.`;
+
 export const winTitle = (hearts: number) =>
   hearts === 3 ? 'Flawless!' : hearts === 2 ? 'Wonderful!' : 'You did it!';

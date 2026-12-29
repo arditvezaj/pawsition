@@ -1,6 +1,7 @@
 import 'expo-sqlite/localStorage/install';
 
 import { MAX_HEARTS, type Mark } from '@/game/board';
+import type { Help } from '@/game/help';
 
 const SOLVED_KEY = 'solved';
 
@@ -29,7 +30,7 @@ export function saveSolved(id: string) {
   if (!solved.has(id)) write(SOLVED_KEY, [...solved, id]);
 }
 
-export type SavedBoard = { cells: Mark[]; hearts: number; misses?: number[] };
+export type SavedBoard = { cells: Mark[]; hearts: number; misses?: number[]; help?: Help };
 
 export function loadBoard(id: string): SavedBoard | null {
   const saved = read<SavedBoard | Mark[] | null>(`board-${id}`, null);

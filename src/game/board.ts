@@ -1,4 +1,5 @@
 import { HABIT_TEXT, brokenHabit, catMeetsDog, isWater, petAt } from './habits.ts';
+import { countFind, freshHelp, payFor, type Help } from './help.ts';
 import { deduce, type Step, type Unit } from './logic.ts';
 import { gardenName } from './names.ts';
 import { basicClash, clash, isHabitable, type Puzzle } from './puzzle.ts';
@@ -14,6 +15,8 @@ export type Hint = {
   focus: number[];
   /** Changes made when the player asks to apply it. */
   changes: { cell: number; mark: Mark }[];
+  /** It only repeats a rule or tidies up after a found pet, so it costs nothing. */
+  free: boolean;
 };
 
 export const MAX_HEARTS = 3;
@@ -22,13 +25,16 @@ export const MAX_HEARTS = 3;
 export type Miss = { cell: number; text: string };
 
 /** The latest pet to come home. The id tells two finds in the same square apart. */
-export type Found = { cell: number; count: number; id: number };
+export type Found = { cell: number; count: number; id: number; earnedHint: boolean };
 
 export type GameState = {
   puzzle: Puzzle;
   cells: Mark[];
   history: Mark[][];
   hint: Hint | null;
+  help: Help;
+  /** The player just asked for a hint and had none left. */
+  outOfHints: boolean;
   /** Wrong pets still allowed. At zero the board locks until a restart. */
   hearts: number;
   /** The latest mistake, until the next move. */
@@ -62,6 +68,7 @@ export function newGame(
   saved?: Mark[] | null,
   hearts = MAX_HEARTS,
   misses: number[] = [],
+  help = freshHelp(puzzle),
 ): GameState {
   const total = puzzle.size * puzzle.size;
   const cells = saved?.length === total ? saved : new Array<Mark>(total).fill(EMPTY);
@@ -70,6 +77,8 @@ export function newGame(
     cells,
     history: [],
     hint: null,
+    help,
+    outOfHints: false,
     hearts,
     miss: null,
     misses,
@@ -108,13 +117,16 @@ export function isSolved(puzzle: Puzzle, cells: Mark[]): boolean {
 function change(state: GameState, changes: { cell: number; mark: Mark }[]): GameState {
   const cells = [...state.cells];
   for (const { cell, mark } of changes) cells[cell] = mark;
-  return { ...state, cells, history: [...state.history, state.cells], hint: null, miss: null };
+  return { ...state, cells, history: [...state.history, state.cells], hint: null, outOfHints: false, miss: null };
 }
 
 /** Puts a pet in its home and says so. */
 function welcome(state: GameState, cell: number): GameState {
   const next = change(state, [{ cell, mark: PET }]);
-  return { ...next, found: { cell, count: petsHome(next.puzzle, next.cells), id: (state.found?.id ?? 0) + 1 } };
+  const help = countFind(state.help, cell);
+  const count = petsHome(next.puzzle, next.cells);
+  const earnedHint = help.left > state.help.left;
+  return { ...next, help, found: { cell, count, id: (state.found?.id ?? 0) + 1, earnedHint } };
 }
 
 /** Puts a pet down, or takes a heart and leaves a cross if it does not belong there. */
@@ -132,6 +144,8 @@ function placePet(state: GameState, cell: number): GameState {
     cells: crossOut(state.cells),
     history: state.history.map(crossOut),
     hint: null,
+    outOfHints: false,
+    help: { ...state.help, streak: 0 },
     hearts: hearts - 1,
     miss: { cell, text },
     misses: [...state.misses, cell],
@@ -178,13 +192,19 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
     }
     case 'undo':
       if (history.length === 0) return state;
-      return { ...state, cells: history[history.length - 1], history: history.slice(0, -1), hint: null, miss: null, found: null };
+      return { ...state, cells: history[history.length - 1], history: history.slice(0, -1), hint: null, outOfHints: false, miss: null, found: null };
     case 'clear':
       return cells.every((m, c) => m === EMPTY || state.misses.includes(c))
         ? state
-        : { ...state, cells: cells.map((_, c) => (state.misses.includes(c) ? CROSS : EMPTY)), history: [...history, cells], hint: null, miss: null, found: null };
-    case 'hint':
-      return { ...state, hint: findHint(puzzle, cells), miss: null };
+        : { ...state, cells: cells.map((_, c) => (state.misses.includes(c) ? CROSS : EMPTY)), history: [...history, cells], hint: null, outOfHints: false, miss: null, found: null };
+    case 'hint': {
+      const next = findHint(puzzle, cells);
+      if (!next) return state;
+      const help = payFor(state.help, next, puzzle);
+      return help
+        ? { ...state, hint: next, help, outOfHints: false, miss: null }
+        : { ...state, outOfHints: true, miss: null };
+    }
     case 'applyHint': {
       if (!hint) return state;
       const [first] = hint.changes;
@@ -201,6 +221,7 @@ export function findHint(puzzle: Puzzle, cells: Mark[]): Hint | null {
       text: `The ${petAt(puzzle, wrongPet)} can’t live here. Take it back and look again.`,
       focus: [wrongPet],
       changes: [{ cell: wrongPet, mark: EMPTY }],
+      free: false,
     };
   }
   const wrongCross = puzzle.solution.find((c) => cells[c] === CROSS);
@@ -209,6 +230,7 @@ export function findHint(puzzle: Puzzle, cells: Mark[]): Hint | null {
       text: 'This square is crossed out, but a pet could still live here. Clear the mark.',
       focus: [wrongCross],
       changes: [{ cell: wrongCross, mark: EMPTY }],
+      free: false,
     };
   }
   const step = deduce(puzzle, cellsWith(cells, PET), cellsWith(cells, CROSS));
@@ -220,6 +242,7 @@ export function findHint(puzzle: Puzzle, cells: Mark[]): Hint | null {
       step.place !== undefined
         ? [{ cell: step.place, mark: PET }]
         : step.remove.map((cell) => ({ cell, mark: CROSS })),
+    free: step.reason.type === 'home' || step.reason.type === 'habit',
   };
 }
 
@@ -239,9 +262,9 @@ function explain(p: Puzzle, { reason, focus, remove }: Step): string {
   const reminder = byDiagonal ? ' Remember, the cat and the dog never share a diagonal.' : '';
   switch (reason.type) {
     case 'habit':
-      return `${HABIT_TEXT[reason.habit].rule} Cross out the marked squares in its garden.`;
+      return `Free tip: ${HABIT_TEXT[reason.habit].rule} Cross out the marked squares in its garden.`;
     case 'home':
-      return `The ${petAt(p, reason.pet)} is home. Cross out the rest of its row, column and garden, and every square touching it.${reminder}`;
+      return `Free tip: the ${petAt(p, reason.pet)} is home. Cross out the rest of its row, column and garden, and every square touching it.${reminder}`;
     case 'last':
       return `Only one square is left in ${unitName(p, reason.unit)}, so a pet must live there.`;
     case 'blocks':
