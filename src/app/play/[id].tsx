@@ -18,6 +18,8 @@ export default function PlayRoute() {
       <Stack.Screen options={{ title }} />
       <Play
         key={id}
+        title={title}
+        onHome={goHome}
         id={id}
         puzzle={puzzle}
         keep={!id.startsWith('surprise-')}

@@ -23,5 +23,5 @@ export function HabitList({ habits }: { habits: Habit[] }) {
 const styles = StyleSheet.create({
   list: { flexDirection: 'row', flexWrap: 'wrap', rowGap: space.sm },
   item: { width: '50%', flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingRight: space.sm },
-  text: { flex: 1, fontFamily: font.bold, fontSize: 15, lineHeight: 18 },
+  text: { flex: 1, fontFamily: font.bold, fontSize: 15, lineHeight: 19 },
 });

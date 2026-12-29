@@ -5,7 +5,7 @@ import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
-import { font, useTheme } from '@/theme';
+import { useTheme } from '@/theme';
 
 SplashScreen.preventAutoHideAsync();
 
@@ -27,14 +27,10 @@ export default function RootLayout() {
       <StatusBar style="auto" />
       <Stack
         screenOptions={{
-          headerStyle: { backgroundColor: theme.lawn },
-          headerTintColor: theme.ink,
-          headerTitleStyle: { fontFamily: font.bold, fontSize: 20 },
-          headerShadowVisible: false,
-          headerBackButtonDisplayMode: 'minimal',
-          contentStyle: { backgroundColor: theme.lawn },
+          headerShown: false,
+          contentStyle: { backgroundColor: theme.sky },
         }}>
-        <Stack.Screen name="index" options={{ headerShown: false, title: 'Pawsition' }} />
+        <Stack.Screen name="index" options={{ title: 'Pawsition' }} />
         <Stack.Screen name="play/[id]" />
       </Stack>
     </GestureHandlerRootView>

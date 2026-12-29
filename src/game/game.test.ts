@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 
-import { CROSS, EMPTY, PET, conflicts, findHint, gameReducer, isSolved, newGame, problem, type Mark } from './board.ts';
+import { CROSS, EMPTY, PET, conflicts, findHint, gameReducer, isSolved, newGame, petsHome, problem, type Mark } from './board.ts';
+import { gardenShape } from '../screens/play/garden-shape.ts';
 import { dailySize, dateKey, streak } from './daily.ts';
 import { generatePuzzle } from './generator.ts';
 import { HABITS, isWater } from './habits.ts';
@@ -180,20 +181,22 @@ test('a single tap only adds or removes a cross, never a pet', () => {
 
 test('a double tap places or removes a pet as one undo step', () => {
   const doubleTap = (g: ReturnType<typeof newGame>) =>
-    gameReducer(gameReducer(g, { type: 'tap', cell: 7 }), { type: 'secondTap', cell: 7 });
+    gameReducer(gameReducer(g, { type: 'tap', cell: home }), { type: 'secondTap', cell: home });
+  const home = levels[0].solution[1];
   const empty = newGame(levels[0]);
-  const crossed = gameReducer(empty, { type: 'tap', cell: 7 });
+  const crossed = gameReducer(empty, { type: 'tap', cell: home });
   for (const start of [empty, crossed]) {
     const placed = doubleTap(start);
-    assert.equal(placed.cells[7], PET);
+    assert.equal(placed.cells[home], PET);
+    assert.equal(placed.hearts, 3);
     assert.deepEqual(gameReducer(placed, { type: 'undo' }).cells, start.cells);
-    assert.equal(doubleTap(placed).cells[7], EMPTY);
+    assert.equal(doubleTap(placed).cells[home], EMPTY);
   }
 });
 
 test('a drag crosses squares, leaves pets alone and undoes in one step', () => {
   let game = newGame(levels[0]);
-  game = gameReducer(game, { type: 'placePet', cell: 1 });
+  game = newGame(levels[0], game.cells.map((m, c): Mark => (c === 1 ? PET : m)));
   const before = game.cells;
   game = gameReducer(game, { type: 'strokeStart', cell: 0 });
   for (const cell of [1, 2, 3]) game = gameReducer(game, { type: 'strokeMove', cell });
@@ -209,6 +212,75 @@ test('touching pets conflict, and a solved board locks', () => {
   const solved = newGame(p, newGame(p).cells.map((_, c): Mark => (p.solution.includes(c) ? PET : EMPTY)));
   assert.ok(isSolved(p, solved.cells));
   assert.equal(gameReducer(solved, { type: 'tap', cell: 0 }), solved);
+});
+
+test('a wrong pet costs a heart and becomes a cross, and undo does not give it back', () => {
+  const p = levels[0];
+  const wrong = p.regions.findIndex((_, c) => !p.solution.includes(c));
+  let game = gameReducer(newGame(p), { type: 'tap', cell: wrong });
+  assert.equal(game.hearts, 3, 'crosses are free');
+  game = gameReducer(game, { type: 'secondTap', cell: wrong });
+  assert.deepEqual([game.hearts, game.cells[wrong], game.miss?.cell], [2, CROSS, wrong]);
+  game = gameReducer(game, { type: 'undo' });
+  assert.deepEqual([game.hearts, game.cells[wrong]], [2, CROSS], 'nothing to undo, the cross stays');
+  game = gameReducer(game, { type: 'tap', cell: p.solution[0] });
+  game = gameReducer(game, { type: 'undo' });
+  assert.deepEqual([game.cells[p.solution[0]], game.cells[wrong], game.miss], [EMPTY, CROSS, null]);
+  for (const type of ['tap', 'secondTap', 'placePet', 'strokeMove'] as const) {
+    assert.equal(gameReducer(game, { type, cell: wrong }), game, `${type} on a wrong guess does nothing`);
+  }
+  game = gameReducer(gameReducer(game, { type: 'tap', cell: p.solution[0] }), { type: 'clear' });
+  assert.deepEqual([game.hearts, game.cells.filter((m) => m !== EMPTY)], [2, [CROSS]], 'clear keeps it too');
+  assert.deepEqual(gameReducer(game, { type: 'restart' }), newGame(p));
+});
+
+test('three mistakes lock the board until a restart', () => {
+  const p = levels[0];
+  const wrong = p.regions.flatMap((_, c) => (p.solution.includes(c) ? [] : [c]));
+  let game = newGame(p);
+  for (const cell of wrong.slice(0, 3)) game = gameReducer(game, { type: 'placePet', cell });
+  assert.equal(game.hearts, 0);
+  for (const action of [
+    { type: 'tap', cell: wrong[5] },
+    { type: 'placePet', cell: p.solution[0] },
+    { type: 'strokeStart', cell: wrong[5] },
+    { type: 'undo' },
+    { type: 'clear' },
+    { type: 'hint' },
+  ] as const) {
+    assert.equal(gameReducer(game, action), game, action.type);
+  }
+  assert.deepEqual(gameReducer(game, { type: 'restart' }), newGame(p));
+});
+
+test('finding pets counts up and undo takes the last one back', () => {
+  const p = levels[0];
+  let game = newGame(p);
+  p.solution.slice(0, 2).forEach((cell) => (game = gameReducer(game, { type: 'placePet', cell })));
+  assert.deepEqual([game.found?.count, game.found?.cell, petsHome(p, game.cells)], [2, p.solution[1], 2]);
+  const crossed = gameReducer(game, { type: 'tap', cell: p.solution[3] });
+  assert.equal(crossed.found, game.found, 'the praise stays up while the player moves on');
+  game = gameReducer(game, { type: 'undo' });
+  assert.deepEqual([game.found, petsHome(p, game.cells)], [null, 1]);
+});
+
+test('garden outlines are closed and stay inside their squares', () => {
+  for (const p of levels) {
+    for (let garden = 0; garden < p.size; garden++) {
+      const path = gardenShape(p.regions, p.size, garden, 100, 3, 20);
+      const cells = p.regions.flatMap((g, c) => (g === garden ? [c] : []));
+      const numbers = path.match(/-?\d+(\.\d+)?/g)!.map(Number);
+      const xs = numbers.filter((_, i) => i % 2 === 0);
+      const ys = numbers.filter((_, i) => i % 2 === 1);
+      const columns = cells.map((c) => c % p.size);
+      const rows = cells.map((c) => Math.floor(c / p.size));
+      assert.equal(Math.min(...xs), Math.min(...columns) * 100 + 3);
+      assert.equal(Math.max(...xs), Math.max(...columns) * 100 + 97);
+      assert.equal(Math.min(...ys), Math.min(...rows) * 100 + 3);
+      assert.equal(Math.max(...ys), Math.max(...rows) * 100 + 97);
+      assert.equal(path.match(/M/g)!.length, path.match(/Z/g)!.length);
+    }
+  }
 });
 
 test('streak survives an unsolved today and stops at a gap', () => {

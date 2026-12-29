@@ -16,11 +16,26 @@ export type Hint = {
   changes: { cell: number; mark: Mark }[];
 };
 
+export const MAX_HEARTS = 3;
+
+/** A pet that was just put in the wrong square. */
+export type Miss = { cell: number; text: string };
+
+/** The latest pet to come home. The id tells two finds in the same square apart. */
+export type Found = { cell: number; count: number; id: number };
+
 export type GameState = {
   puzzle: Puzzle;
   cells: Mark[];
   history: Mark[][];
   hint: Hint | null;
+  /** Wrong pets still allowed. At zero the board locks until a restart. */
+  hearts: number;
+  /** The latest mistake, until the next move. */
+  miss: Miss | null;
+  /** Squares guessed wrong. Their crosses stay until a restart. */
+  misses: number[];
+  found: Found | null;
   /** What the current drag paints, or null when no drag is active. */
   stroke: Mark | null;
 };
@@ -35,17 +50,36 @@ export type GameAction =
   | { type: 'strokeEnd' }
   | { type: 'undo' }
   | { type: 'clear' }
+  | { type: 'restart' }
   | { type: 'hint' }
   | { type: 'applyHint' }
   | { type: 'closeHint' };
 
 const cellsWith = (cells: Mark[], mark: Mark) => cells.flatMap((m, c) => (m === mark ? [c] : []));
 
-export function newGame(puzzle: Puzzle, saved?: Mark[] | null): GameState {
+export function newGame(
+  puzzle: Puzzle,
+  saved?: Mark[] | null,
+  hearts = MAX_HEARTS,
+  misses: number[] = [],
+): GameState {
   const total = puzzle.size * puzzle.size;
   const cells = saved?.length === total ? saved : new Array<Mark>(total).fill(EMPTY);
-  return { puzzle, cells, history: [], hint: null, stroke: null };
+  return {
+    puzzle,
+    cells,
+    history: [],
+    hint: null,
+    hearts,
+    miss: null,
+    misses,
+    found: null,
+    stroke: null,
+  };
 }
+
+/** How many pets are in their own home. */
+export const petsHome = (puzzle: Puzzle, cells: Mark[]) => puzzle.solution.filter((c) => cells[c] === PET).length;
 
 /** Pets that break a rule with another pet. */
 export function conflicts(puzzle: Puzzle, cells: Mark[]): Set<number> {
@@ -57,7 +91,7 @@ export function conflicts(puzzle: Puzzle, cells: Mark[]): Set<number> {
 export function problem(puzzle: Puzzle, cells: Mark[]): string | null {
   const pets = cellsWith(cells, PET);
   if (pets.some((a) => pets.some((b) => basicClash(puzzle, a, b)))) {
-    return 'The outlined pets are too close or share a row, column or garden.';
+    return 'Pets can’t touch or share a row, column or garden.';
   }
   for (const pet of pets) {
     const habit = brokenHabit(puzzle, pet);
@@ -74,16 +108,44 @@ export function isSolved(puzzle: Puzzle, cells: Mark[]): boolean {
 function change(state: GameState, changes: { cell: number; mark: Mark }[]): GameState {
   const cells = [...state.cells];
   for (const { cell, mark } of changes) cells[cell] = mark;
-  return { ...state, cells, history: [...state.history, state.cells], hint: null };
+  return { ...state, cells, history: [...state.history, state.cells], hint: null, miss: null };
+}
+
+/** Puts a pet in its home and says so. */
+function welcome(state: GameState, cell: number): GameState {
+  const next = change(state, [{ cell, mark: PET }]);
+  return { ...next, found: { cell, count: petsHome(next.puzzle, next.cells), id: (state.found?.id ?? 0) + 1 } };
+}
+
+/** Puts a pet down, or takes a heart and leaves a cross if it does not belong there. */
+function placePet(state: GameState, cell: number): GameState {
+  const { puzzle, hearts } = state;
+  if (puzzle.solution.includes(cell)) return welcome(state, cell);
+  const trial = [...state.cells];
+  trial[cell] = PET;
+  const broken = problem(puzzle, trial);
+  const text = `The ${petAt(puzzle, cell)} can’t live there. ${broken ?? 'It would leave another pet without a home.'}`;
+  // The cross goes into every earlier board too, so undo never takes it away.
+  const crossOut = (cells: Mark[]) => cells.map((mark, c) => (c === cell ? CROSS : mark));
+  return {
+    ...state,
+    cells: crossOut(state.cells),
+    history: state.history.map(crossOut),
+    hint: null,
+    hearts: hearts - 1,
+    miss: { cell, text },
+    misses: [...state.misses, cell],
+  };
 }
 
 export function gameReducer(state: GameState, action: GameAction): GameState {
   const { puzzle, cells, history, hint } = state;
   if (action.type === 'closeHint') return { ...state, hint: null };
   if (action.type === 'strokeEnd') return { ...state, stroke: null };
-  if (action.type !== 'clear' && isSolved(puzzle, cells)) return state;
-  if ('cell' in action && isWater(puzzle, action.cell)) {
-    // A slide may begin on water and carry on over land.
+  if (action.type === 'restart') return newGame(puzzle);
+  if (state.hearts <= 0 || isSolved(puzzle, cells)) return state;
+  if ('cell' in action && (isWater(puzzle, action.cell) || state.misses.includes(action.cell))) {
+    // Nothing changes here, but a slide may begin on such a square and carry on.
     return action.type === 'strokeStart' ? { ...change(state, []), stroke: CROSS } : state;
   }
 
@@ -93,12 +155,13 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
     case 'secondTap': {
       const before = history.at(-1);
       if (!before) return state;
-      const next = [...before];
-      next[action.cell] = before[action.cell] === PET ? EMPTY : PET;
-      return { ...state, cells: next, hint: null };
+      const start = { ...state, cells: before, history: history.slice(0, -1) };
+      return before[action.cell] === PET
+        ? change(start, [{ cell: action.cell, mark: EMPTY }])
+        : placePet(start, action.cell);
     }
     case 'placePet':
-      return change(state, [{ cell: action.cell, mark: PET }]);
+      return placePet(state, action.cell);
     case 'strokeStart': {
       const from = cells[action.cell];
       const stroke = from === CROSS ? EMPTY : CROSS;
@@ -115,15 +178,18 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
     }
     case 'undo':
       if (history.length === 0) return state;
-      return { ...state, cells: history[history.length - 1], history: history.slice(0, -1), hint: null };
+      return { ...state, cells: history[history.length - 1], history: history.slice(0, -1), hint: null, miss: null, found: null };
     case 'clear':
-      return cells.every((m) => m === EMPTY)
+      return cells.every((m, c) => m === EMPTY || state.misses.includes(c))
         ? state
-        : { ...state, cells: cells.map(() => EMPTY), history: [...history, cells], hint: null };
+        : { ...state, cells: cells.map((_, c) => (state.misses.includes(c) ? CROSS : EMPTY)), history: [...history, cells], hint: null, miss: null, found: null };
     case 'hint':
-      return { ...state, hint: findHint(puzzle, cells) };
-    case 'applyHint':
-      return hint ? change(state, hint.changes) : state;
+      return { ...state, hint: findHint(puzzle, cells), miss: null };
+    case 'applyHint': {
+      if (!hint) return state;
+      const [first] = hint.changes;
+      return first.mark === PET ? welcome(state, first.cell) : change(state, hint.changes);
+    }
   }
 }
 
