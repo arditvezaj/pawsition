@@ -1,25 +1,11 @@
-import { HABITS, type Habit } from './habits.ts';
 import { dailySize, parseDateKey } from './daily.ts';
+import { DIFFICULTIES, nextLevel, placeOf } from './difficulty.ts';
 import { generateInSteps, generatePuzzle } from './generator.ts';
 import data from './levels.json';
 import type { Puzzle } from './puzzle.ts';
 import { hashSeed } from './rng.ts';
 
 export const levels = data as Puzzle[];
-
-type Section<T> = T & { ids: number[] };
-
-const idsWhere = (test: (p: Puzzle) => boolean) => levels.flatMap((p, i) => (test(p) ? [i + 1] : []));
-
-/** Classic levels by size, then one section for each habit in the order they are introduced. */
-export const classicSections: Section<{ size: number }>[] = [5, 6, 7, 8].map((size) => ({
-  size,
-  ids: idsWhere((p) => !p.habits && p.size === size),
-}));
-export const habitSections: Section<{ habit: Habit }>[] = HABITS.map((habit) => ({
-  habit,
-  ids: idsWhere((p) => p.habits?.[0] === habit),
-}));
 
 export type Entry = { title: string; puzzle: Puzzle; next: string | null };
 
@@ -45,13 +31,14 @@ function remember(id: string, { title, next }: Recipe, puzzle: Puzzle): Entry {
 }
 
 /** Finds or makes the puzzle for an id: "1" to "40", "daily-<date>" or "surprise-<number>". */
-export function findEntry(id: string): Entry | null {
+export function findEntry(id: string, solved: Set<string>): Entry | null {
   const level = Number(id);
-  if (Number.isInteger(level) && level >= 1 && level <= levels.length) {
+  const at = placeOf(level);
+  if (at) {
     return {
-      title: `Level ${level}`,
+      title: `${DIFFICULTIES[at.difficulty].name} ${at.place + 1}`,
       puzzle: levels[level - 1],
-      next: level < levels.length ? String(level + 1) : null,
+      next: nextLevel(level, solved),
     };
   }
   const known = ready.get(id);
