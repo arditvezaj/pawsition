@@ -1,12 +1,14 @@
 import { Redirect, Stack, router, useLocalSearchParams } from 'expo-router';
-import { useMemo } from 'react';
+import { useEffect, useMemo } from 'react';
 
-import { findEntry } from '@/game/catalog';
+import { findEntry, prepare } from '@/game/catalog';
 import { Play } from '@/screens/play';
 
 export default function PlayRoute() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const entry = useMemo(() => findEntry(id), [id]);
+  const upcoming = entry?.next;
+  useEffect(() => (upcoming ? prepare(upcoming) : undefined), [upcoming]);
   if (!entry) return <Redirect href="/" />;
 
   const { title, puzzle, next } = entry;
