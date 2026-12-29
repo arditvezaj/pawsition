@@ -7,6 +7,8 @@ import { createRng, pick, shuffle, type Rng } from './rng.ts';
 export const PALETTE_SIZE = 8;
 const REPAIRS_PER_TRY = 60;
 
+export type Generated = Puzzle & { difficulty: number };
+
 function randomSolution(rng: Rng, n: number): number[] {
   const place = (columns: number[]): number[] | null => {
     if (columns.length === n) return columns;
@@ -102,7 +104,16 @@ const needsEveryHabit = (p: Puzzle) =>
  *
  * With `habits`, those pets follow their special rule and every rule matters.
  */
-export function generatePuzzle(size: number, seed: number, habits: Habit[] = []): Puzzle & { difficulty: number } {
+export function generatePuzzle(size: number, seed: number, habits: Habit[] = []): Generated {
+  const steps = generateInSteps(size, seed, habits);
+  for (;;) {
+    const step = steps.next();
+    if (step.done) return step.value;
+  }
+}
+
+/** The same work as generatePuzzle, pausing after each short step so the screen can stay smooth. */
+export function* generateInSteps(size: number, seed: number, habits: Habit[] = []): Generator<void, Generated> {
   const rng = createRng(seed);
   for (;;) {
     const solution = randomSolution(rng, size);
@@ -114,6 +125,7 @@ export function generatePuzzle(size: number, seed: number, habits: Habit[] = [])
     if (!puzzle || !hasGoodShape(size, regions, puzzle.water)) continue;
 
     for (let i = 0; i < REPAIRS_PER_TRY; i++) {
+      yield;
       const result = solveByLogic(puzzle);
       if (result.solved) {
         if (needsEveryHabit(puzzle)) return { ...puzzle, difficulty: result.difficulty };
