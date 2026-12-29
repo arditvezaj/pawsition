@@ -27,6 +27,8 @@ write('erase', 0.09, 0.22, (t) => glide(360, 620, 0.09, t) * Math.exp(-t / 0.028
 write('button', 0.08, 0.25, (t) => glide(900, 640, 0.08, t) * Math.exp(-t / 0.02));
 // Each pet found rings one step higher, so the tune climbs towards the win.
 [72, 74, 76, 79, 81, 84, 86, 88].forEach((note, i) => write(`found-${i + 1}`, 0.65, 0.55, notes([[0, note], [0.08, note + 7, 0.75], [0.16, note + 12, 0.55]], 0.2)));
+// Garden pets squeak a boing and a giggle. Swiping along a row plays four rising notes.
+[72, 76, 79, 84].forEach((note, i) => write(`hop-${i + 1}`, 0.42, 0.4, (t) => 0.8 * glide(hz(note) * 0.55, hz(note) * 1.1, 0.13, Math.min(t, 0.13)) * (t < 0.13 ? 1 - t / 0.16 : 0) + [0.14, 0.22, 0.3].reduce((sum, at, k) => (t < at ? sum : sum + (0.75 - k * 0.15) * Math.min(1, (t - at) / 0.006) * glide(hz(note) * 1.32, hz(note) * 1.05, 0.08, t - at) * Math.exp(-(t - at) / 0.03)), 0)));
 write('miss', 0.42, 0.42, (t) => glide(300, 210, 0.42, t) * Math.exp(-t / 0.12) + (t > 0.13 ? 0.9 * glide(230, 150, 0.3, t - 0.13) * Math.exp(-(t - 0.13) / 0.11) : 0));
 write('hint', 0.7, 0.36, notes([[0, 88, 0.8], [0.09, 91, 0.7], [0.18, 95, 0.6]], 0.2));
 write('lost', 0.95, 0.42, notes([[0, 67], [0.2, 63], [0.42, 60]], 0.26));
