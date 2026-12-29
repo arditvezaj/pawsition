@@ -25,4 +25,8 @@ Scan the QR code with Expo Go on a phone, or press `w` for the browser.
 - `src/components/pet.tsx`: the pet drawings
 - `src/theme.ts`: colours, fonts and spacing
 
+## Pictures and sounds
+
+- `assets/icon-monochrome.svg`: the drawing behind Android's one-colour icon
+
 Changing the generator changes future daily puzzles, and today's puzzle if it is already out.
