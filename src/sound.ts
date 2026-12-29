@@ -56,10 +56,15 @@ function start(source: number) {
   const player = v.players[v.next];
   v.next = (v.next + 1) % v.players.length;
   // Sound is an extra. If the device refuses it, the game carries on in silence.
-  player
-    .seekTo(0)
-    .then(() => player.play())
-    .catch(() => {});
+  try {
+    // iOS closes the app if a sound is rewound before it has loaded. A new one is at its start anyway.
+    if (!player.isLoaded || player.currentTime === 0) player.play();
+    else
+      player
+        .seekTo(0)
+        .then(() => player.play())
+        .catch(() => {});
+  } catch {}
 }
 
 /** Loads sounds ahead of time, so the first one is not late. */
