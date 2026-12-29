@@ -30,6 +30,17 @@ const DOWN = Easing.in(Easing.quad);
 const SETTLE = { duration: 420, dampingRatio: 0.45 };
 const CHEER_MS = 900;
 
+// Kept out here and marked as worklets. Inside `dance`, React Compiler moves them out unmarked, and
+// calling an unmarked function on the UI thread crashes the app on a phone.
+const hopUp = () => {
+  'worklet';
+  return withTiming(0.18, { duration: 130, easing: UP });
+};
+const hopDown = () => {
+  'worklet';
+  return withTiming(0, { duration: 120, easing: DOWN });
+};
+
 /** One pet in the garden. A new poke carries on from wherever the last one had got to. */
 export function GardenPet({ spot, index, poke, reduced }: Props) {
   /** Height off the ground and sideways push, as parts of the pet's own height. */
@@ -82,9 +93,7 @@ export function GardenPet({ spot, index, poke, reduced }: Props) {
 
   const dance = () => {
     'worklet';
-    const up = () => withTiming(0.18, { duration: 130, easing: UP });
-    const down = () => withTiming(0, { duration: 120, easing: DOWN });
-    lift.set(withSequence(up(), down(), up(), down(), up(), down()));
+    lift.set(withSequence(hopUp(), hopDown(), hopUp(), hopDown(), hopUp(), hopDown()));
     tilt.set(
       withSequence(
         withTiming(-12, { duration: 200 }),
