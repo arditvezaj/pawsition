@@ -8,6 +8,7 @@ export function SoundButton() {
     <RoundButton
       icon={on ? 'soundOn' : 'soundOff'}
       label={on ? 'Turn sound off' : 'Turn sound on'}
+      sound={null}
       onPress={toggle}
     />
   );
