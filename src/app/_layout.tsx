@@ -1,18 +1,38 @@
-import { DarkTheme, DefaultTheme, ThemeProvider } from 'expo-router';
+import { Baloo2_500Medium, Baloo2_700Bold, useFonts } from '@expo-google-fonts/baloo-2';
+import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
-import { useColorScheme } from 'react-native';
+import { StatusBar } from 'expo-status-bar';
+import { useEffect } from 'react';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
-import { AnimatedSplashOverlay } from '@/components/animated-icon';
-import AppTabs from '@/components/app-tabs';
+import { useTheme } from '@/theme';
 
 SplashScreen.preventAutoHideAsync();
 
-export default function TabLayout() {
-  const colorScheme = useColorScheme();
+/** Keeps the home screen underneath when a puzzle is opened directly. */
+export const unstable_settings = { anchor: 'index' };
+
+export default function RootLayout() {
+  const theme = useTheme();
+  const [loaded, error] = useFonts({ Baloo2_500Medium, Baloo2_700Bold });
+  const ready = loaded || error !== null;
+
+  useEffect(() => {
+    if (ready) SplashScreen.hide();
+  }, [ready]);
+
+  if (!ready) return null;
   return (
-    <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
-      <AnimatedSplashOverlay />
-      <AppTabs />
-    </ThemeProvider>
+    <GestureHandlerRootView style={{ flex: 1 }}>
+      <StatusBar style="auto" />
+      <Stack
+        screenOptions={{
+          headerShown: false,
+          contentStyle: { backgroundColor: theme.sky },
+        }}>
+        <Stack.Screen name="index" options={{ title: 'Pawsition' }} />
+        <Stack.Screen name="play/[id]" />
+      </Stack>
+    </GestureHandlerRootView>
   );
 }
