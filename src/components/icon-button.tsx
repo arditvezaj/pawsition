@@ -3,7 +3,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 
 import { pressMotion } from '@/motion';
-import { playSound } from '@/sound';
+import { playSound, type SoundName } from '@/sound';
 import { font, space, tints, useTheme, type Tint } from '@/theme';
 
 import { Icon } from './icon';
@@ -19,8 +19,8 @@ type Props = {
   faded?: boolean;
   /** Read aloud in place of the label. */
   spoken?: string;
-  /** The sound of what the button does replaces the plain click. */
-  quiet?: boolean;
+  /** What the button sounds like. Null when what it does makes its own sound. */
+  sound?: SoundName | null;
   compact?: boolean;
 };
 
@@ -35,7 +35,7 @@ export function IconButton({
   disabled = false,
   faded = false,
   spoken,
-  quiet = false,
+  sound = 'button',
   compact = false,
 }: Props) {
   const theme = useTheme();
@@ -47,7 +47,7 @@ export function IconButton({
       accessibilityLabel={spoken ?? label}
       disabled={disabled}
       onPress={() => {
-        if (!quiet) playSound('button');
+        if (sound) playSound(sound);
         onPress();
       }}
       onPressIn={() => setPressed(true)}
