@@ -1,19 +1,24 @@
 import { StyleSheet, View } from 'react-native';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
-import { useSharedValue } from 'react-native-reanimated';
+import { useReducedMotion, useSharedValue } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 
 import { PET, type GameState } from '@/game/board';
-import { isWater } from '@/game/habits';
-import type { Puzzle } from '@/game/puzzle';
+import { isWater, petAt } from '@/game/habits';
+import { praise } from '@/game/praise';
 import { board } from '@/theme';
 
 import { Cell } from './cell';
+import { Cheer } from './cheer';
+import { Gardens } from './gardens';
 
 type Props = {
   game: GameState;
   wrong: Set<number>;
   solved: boolean;
+  /** No more moves: solved, or out of hearts. */
+  locked: boolean;
+  celebrate: boolean;
   width: number;
   /** A finger landed, before it is known whether this is a tap or a slide. */
   onTouch: () => void;
@@ -23,12 +28,26 @@ type Props = {
   onStrokeEnd: () => void;
 };
 
-const FRAME = 4;
+const FRAME = 8;
+const BASE_EDGE = 5;
 
-export function BoardView({ game, wrong, solved, width, onTouch, onTap, onPlacePet, onStroke, onStrokeEnd }: Props) {
-  const { puzzle, cells, hint } = game;
+export function BoardView({
+  game,
+  wrong,
+  solved,
+  locked,
+  celebrate,
+  width,
+  onTouch,
+  onTap,
+  onPlacePet,
+  onStroke,
+  onStrokeEnd,
+}: Props) {
+  const { puzzle, cells, hint, found } = game;
   const n = puzzle.size;
   const size = Math.floor((width - FRAME * 2) / n);
+  const reduced = useReducedMotion();
   const last = useSharedValue(-1);
   const point = useSharedValue({ x: 0, y: 0 });
 
@@ -54,7 +73,7 @@ export function BoardView({ game, wrong, solved, width, onTouch, onTap, onPlaceP
   };
 
   const pan = usePanGesture({
-    enabled: !solved,
+    enabled: !locked,
     minDistance: 10,
     maxPointers: 1,
     onBegin: (e) => {
@@ -87,7 +106,10 @@ export function BoardView({ game, wrong, solved, width, onTouch, onTap, onPlaceP
 
   return (
     <GestureDetector gesture={pan}>
-      <View style={[styles.board, { width: size * n + FRAME * 2, height: size * n + FRAME * 2 }]}>
+      <View style={[styles.board, { width: size * n + FRAME * 2, height: size * n + FRAME * 2 + BASE_EDGE }]}>
+        <View style={[styles.beds, { width: size * n, height: size * n }]}>
+          <Gardens puzzle={puzzle} size={size} reduced={reduced} />
+        </View>
         {cells.map((mark, i) => (
           <Cell
             key={i}
@@ -100,41 +122,29 @@ export function BoardView({ game, wrong, solved, width, onTouch, onTap, onPlaceP
             water={isWater(puzzle, i)}
             wrong={wrong.has(i)}
             hint={hintAt(i)}
-            celebrate={solved}
+            solved={solved}
+            failed={game.misses.includes(i)}
+            missed={game.miss?.cell === i ? game.hearts : null}
+            celebrate={celebrate}
+            fresh={found?.cell === i && mark === PET}
+            reduced={reduced}
             onPress={onTap}
             onPlacePet={onPlacePet}
           />
         ))}
-        <Fences puzzle={puzzle} size={size} />
+        {found && cells[found.cell] === PET && (
+          <Cheer
+            key={found.id}
+            text={praise(petAt(puzzle, found.cell), found.count)}
+            x={FRAME + (found.cell % n) * size}
+            y={FRAME + Math.floor(found.cell / n) * size}
+            size={size}
+            boardWidth={size * n + FRAME * 2}
+            reduced={reduced}
+          />
+        )}
       </View>
     </GestureDetector>
-  );
-}
-
-/** Lines between squares: thick between two gardens, thin inside one. */
-function Fences({ puzzle, size }: { puzzle: Puzzle; size: number }) {
-  const { size: n, regions } = puzzle;
-  return (
-    <View style={styles.fences}>
-      {regions.flatMap((garden, i) => {
-        const r = Math.floor(i / n);
-        const c = i % n;
-        const lines = [];
-        if (c < n - 1) {
-          const w = regions[i + 1] === garden ? 1 : 3;
-          lines.push(
-            <View key={`v${i}`} style={[w === 1 ? styles.thin : styles.thick, { left: (c + 1) * size - w / 2, top: r * size - (w === 3 ? 1.5 : 0), width: w, height: size + (w === 3 ? 3 : 0) }]} />,
-          );
-        }
-        if (r < n - 1) {
-          const h = regions[i + n] === garden ? 1 : 3;
-          lines.push(
-            <View key={`h${i}`} style={[h === 1 ? styles.thin : styles.thick, { top: (r + 1) * size - h / 2, left: c * size - (h === 3 ? 1.5 : 0), height: h, width: size + (h === 3 ? 3 : 0) }]} />,
-          );
-        }
-        return lines;
-      })}
-    </View>
   );
 }
 
@@ -142,13 +152,12 @@ const styles = StyleSheet.create({
   board: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    borderWidth: FRAME,
-    borderColor: board.ink,
-    borderRadius: 14,
-    overflow: 'hidden',
+    padding: FRAME,
+    borderRadius: 26,
+    borderBottomWidth: BASE_EDGE,
+    borderBottomColor: board.baseEdge,
+    backgroundColor: board.base,
     userSelect: 'none',
   },
-  fences: { ...StyleSheet.absoluteFill, pointerEvents: 'none' },
-  thin: { position: 'absolute', backgroundColor: board.ink, opacity: 0.18 },
-  thick: { position: 'absolute', backgroundColor: board.ink },
+  beds: { position: 'absolute', top: FRAME, left: FRAME },
 });

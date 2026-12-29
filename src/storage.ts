@@ -1,6 +1,6 @@
 import 'expo-sqlite/localStorage/install';
 
-import type { Mark } from '@/game/board';
+import { MAX_HEARTS, type Mark } from '@/game/board';
 
 const SOLVED_KEY = 'solved';
 
@@ -29,8 +29,15 @@ export function saveSolved(id: string) {
   if (!solved.has(id)) write(SOLVED_KEY, [...solved, id]);
 }
 
-export const loadBoard = (id: string) => read<Mark[] | null>(`board-${id}`, null);
-export const saveBoard = (id: string, cells: Mark[]) => write(`board-${id}`, cells);
+export type SavedBoard = { cells: Mark[]; hearts: number; misses?: number[] };
+
+export function loadBoard(id: string): SavedBoard | null {
+  const saved = read<SavedBoard | Mark[] | null>(`board-${id}`, null);
+  // Boards saved before hearts existed are a plain list of marks.
+  return Array.isArray(saved) ? { cells: saved, hearts: MAX_HEARTS } : saved;
+}
+
+export const saveBoard = (id: string, board: SavedBoard) => write(`board-${id}`, board);
 
 export const loadSoundOn = () => read<boolean>('sound', true);
 export const saveSoundOn = (on: boolean) => write('sound', on);
