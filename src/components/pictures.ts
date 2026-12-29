@@ -1,3 +1,4 @@
+import layout from '@/assets/3d/garden.json';
 import type { PetName } from '@/game/names';
 
 /** Pictures rendered from the 3D models in tools/render-3d. */
@@ -74,4 +75,45 @@ export const ICONS = {
 
 export type IconName = keyof typeof ICONS;
 
+/** The empty beds of the home scene, with the pets' shadows on them. */
 export const GARDEN = require('@/assets/3d/garden.webp');
+
+export type GardenSpot = { name: PetName; left: number; top: number; width: number; height: number };
+
+/** Where each pet stands, as parts of the scene, from the back row to the front. */
+export const GARDEN_LAYOUT = layout as { aspect: number; pets: GardenSpot[] };
+
+export const GARDEN_PETS: Record<PetName, { calm: number; happy: number }> = {
+  cat: {
+    calm: require('@/assets/3d/garden-cat.webp'),
+    happy: require('@/assets/3d/garden-cat-happy.webp'),
+  },
+  penguin: {
+    calm: require('@/assets/3d/garden-penguin.webp'),
+    happy: require('@/assets/3d/garden-penguin-happy.webp'),
+  },
+  dog: {
+    calm: require('@/assets/3d/garden-dog.webp'),
+    happy: require('@/assets/3d/garden-dog-happy.webp'),
+  },
+  chick: {
+    calm: require('@/assets/3d/garden-chick.webp'),
+    happy: require('@/assets/3d/garden-chick-happy.webp'),
+  },
+  bunny: {
+    calm: require('@/assets/3d/garden-bunny.webp'),
+    happy: require('@/assets/3d/garden-bunny-happy.webp'),
+  },
+  frog: {
+    calm: require('@/assets/3d/garden-frog.webp'),
+    happy: require('@/assets/3d/garden-frog-happy.webp'),
+  },
+  owl: {
+    calm: require('@/assets/3d/garden-owl.webp'),
+    happy: require('@/assets/3d/garden-owl-happy.webp'),
+  },
+  fox: {
+    calm: require('@/assets/3d/garden-fox.webp'),
+    happy: require('@/assets/3d/garden-fox-happy.webp'),
+  },
+};

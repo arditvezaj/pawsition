@@ -31,14 +31,21 @@ function centred(name, happy) {
 const GARDENS = { cat: '#F79A86', penguin: '#FFD45C', dog: '#7CC0F5', chick: '#BFA2F2', bunny: '#9AD36A', frog: '#FBB0D2', owl: '#E3CDA4', fox: '#55C4B8' };
 function flower(color, x, z, k = 1) { return group(mesh(roundPetals(), color, [x, 0.12 * k, z], [-1.2, 0, 0], 0.16 * k), ball('#FFD23A', [x, 0.16 * k, z + 0.02], 0.055 * k)); }
 function roundPetals() { const s = new THREE.Shape(); for (let i = 0; i <= 100; i++) { const a = (i / 100) * Math.PI * 2, r = 0.72 + 0.28 * Math.cos(5 * a); (i ? s.lineTo : s.moveTo).call(s, r * Math.cos(a), r * Math.sin(a)); } return new THREE.ExtrudeGeometry(s, { depth: 0.1, bevelSize: 0.08, bevelThickness: 0.08, bevelSegments: 4 }); }
-function garden() {
-  const g = new THREE.Group(), T = 2.9, STEP = 1.35, order = ['bunny', 'fox', 'penguin', 'owl', 'dog', 'chick', 'frog', 'cat'];
-  g.add(slab(roundRect(4 * T + 0.5, 2 * T + 0.5, 0.8), 0.5, 0.18, '#FFFFFF', [0, -0.62, 0], [-Math.PI / 2, 0, 0]));
-  g.add(slab(roundRect(4 * T + 0.5, T + 0.2, 0.8), STEP, 0.18, '#FFFFFF', [0, STEP / 2 - 0.56, -T / 2], [-Math.PI / 2, 0, 0]));
-  order.forEach((name, i) => {
+const GARDEN_PETS = ['bunny', 'fox', 'penguin', 'owl', 'dog', 'chick', 'frog', 'cat'];
+/** Leaves a model out of the picture but keeps the shadow it casts. */
+function ghost(model) { model.traverse((o) => { if (o.isMesh) { o.material = o.material.clone(); o.material.colorWrite = false; o.material.depthWrite = false; } }); return model; }
+/** The home scene in layers: the empty beds with every pet's shadow, or one pet alone in its place. */
+function garden({ pet, happy = false }) {
+  const g = new THREE.Group(), T = 2.9, STEP = 1.35;
+  if (!pet) g.add(slab(roundRect(4 * T + 0.5, 2 * T + 0.5, 0.8), 0.5, 0.18, '#FFFFFF', [0, -0.62, 0], [-Math.PI / 2, 0, 0]));
+  if (!pet) g.add(slab(roundRect(4 * T + 0.5, T + 0.2, 0.8), STEP, 0.18, '#FFFFFF', [0, STEP / 2 - 0.56, -T / 2], [-Math.PI / 2, 0, 0]));
+  GARDEN_PETS.forEach((name, i) => {
     const x = ((i % 4) - 1.5) * T, z = (Math.floor(i / 4) - 0.5) * T, y = i < 4 ? STEP : 0;
+    if (!pet || pet === name) {
+      const f = figure(name, happy); f.position.set(x, y, z - 0.1); f.rotation.y = [0.2, -0.1, 0.12, -0.22, 0.25, -0.12, 0.1, -0.25][i]; f.scale.setScalar(0.84); g.add(pet ? f : ghost(f));
+    }
+    if (pet) return;
     g.add(slab(roundRect(T - 0.36, T - 0.36, 0.5), 0.34, 0.13, GARDENS[name], [x, y - 0.3, z], [-Math.PI / 2, 0, 0]));
-    const f = figure(name, i === 1 || i === 4 || i === 7); f.position.set(x, y, z - 0.1); f.rotation.y = [0.2, -0.1, 0.12, -0.22, 0.25, -0.12, 0.1, -0.25][i]; f.scale.setScalar(0.84); g.add(f);
     const beds = group(flower(['#ffffff', '#FF8FB8', '#ffffff', '#FFE27A'][i % 4], x + (i % 2 ? -0.98 : 0.98), z + 0.95), flower(['#FFE27A', '#ffffff'][i % 2], x + (i % 2 ? 1 : -1), z + 0.55, 0.75)); beds.position.y = y; g.add(beds);
   });
   return g;
@@ -63,7 +70,7 @@ window.jobs = {
   spin: (name, frame, frames, size) => { const g = group(centred(name, false)); g.rotation.y = (frame / frames) * Math.PI * 2; return snap(g, size, size, { half: 1.32 }); },
   figure: (name, happy, size) => { const f = figure(name, happy); f.position.y = -1.55; const g = group(f); g.rotation.y = -0.25; return snap(g, size, size, { half: 1.95, pitch: 0.1 }); },
   icon: (name, size) => { const g = group(ICONS[name]()); g.rotation.set(0.05, -0.32, 0); return snap(g, size, size, { half: 1.28, pitch: 0.1 }); },
-  garden: (w, h) => snap(garden(), w, h, { half: 4.95, pitch: 0.36, yaw: 0, reach: 9, look: [0, 1.5, 0] }),
+  garden: (options, w, h) => snap(garden(options), w, h, { half: 4.95, pitch: 0.36, yaw: 0, reach: 9, look: [0, 1.5, 0] }),
 };
-window.names = { pets: NAMES, icons: Object.keys(ICONS) };
+window.names = { pets: NAMES, icons: Object.keys(ICONS), gardenPets: GARDEN_PETS };
 window.ready = true;

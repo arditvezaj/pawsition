@@ -14,6 +14,13 @@ const FOUND = [
   require('@/assets/sounds/found-8.wav'),
 ];
 
+const HOPS = [
+  require('@/assets/sounds/hop-1.wav'),
+  require('@/assets/sounds/hop-2.wav'),
+  require('@/assets/sounds/hop-3.wav'),
+  require('@/assets/sounds/hop-4.wav'),
+];
+
 const SOUNDS = {
   cross: require('@/assets/sounds/cross.wav'),
   erase: require('@/assets/sounds/erase.wav'),
@@ -55,17 +62,23 @@ function start(source: number) {
     .catch(() => {});
 }
 
-/** Loads what a puzzle needs, so the first sound is not late. */
-export function readySounds(pets: number) {
+/** Loads sounds ahead of time, so the first one is not late. */
+function ready(sources: number[]) {
   // Follow the phone's silent switch and leave the player's own music running.
   setAudioModeAsync({ playsInSilentMode: false, interruptionMode: 'mixWithOthers' }).catch(() => {});
-  if (on) [...Object.values(SOUNDS), ...FOUND.slice(0, pets)].forEach(voice);
+  if (on) sources.forEach(voice);
 }
+
+export const readySounds = (pets: number) => ready([...Object.values(SOUNDS), ...FOUND.slice(0, pets)]);
+export const readyHops = () => ready(HOPS);
 
 export const playSound = (name: keyof typeof SOUNDS) => start(SOUNDS[name]);
 
 /** Rings one note higher for every pet that is home. */
 export const playFound = (count: number) => start(FOUND[Math.min(count, FOUND.length) - 1]);
+
+/** A squeak for a garden pet. Swiping along a row plays rising notes. */
+export const playHop = (pet: number) => start(HOPS[pet % HOPS.length]);
 
 export function useSoundOn(): [boolean, () => void] {
   const value = useSyncExternalStore(

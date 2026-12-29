@@ -1,4 +1,3 @@
-import { Image } from 'expo-image';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
@@ -8,7 +7,6 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Backdrop } from '@/components/backdrop';
 import { Icon } from '@/components/icon';
 import { IconButton } from '@/components/icon-button';
-import { GARDEN } from '@/components/pictures';
 import { SoundButton } from '@/components/sound-button';
 import { prepare, surpriseId } from '@/game/catalog';
 import { dateKey, streak } from '@/game/daily';
@@ -18,6 +16,7 @@ import { loadDifficulty, loadSolved, saveDifficulty } from '@/storage';
 import { MAX_WIDTH, font, space, useTheme } from '@/theme';
 
 import { DifficultySlider } from './difficulty-slider';
+import { Garden } from './garden';
 import { LevelCard } from './level-card';
 
 export function Home() {
@@ -81,7 +80,7 @@ export function Home() {
           style={
             !reduced && { animationName: arrive, animationDuration: 420, animationTimingFunction: EASE_OUT }
           }>
-          <Image source={GARDEN} style={[styles.garden, short && styles.smallGarden]} accessible={false} />
+          <Garden style={short && styles.smallGarden} />
         </Animated.View>
 
         <View style={[styles.sheet, card]}>
@@ -156,7 +155,6 @@ const styles = StyleSheet.create({
     paddingRight: 14,
   },
   name: { flex: 1, fontFamily: font.bold, fontSize: 37, lineHeight: 48, textAlign: 'center' },
-  garden: { width: '100%', aspectRatio: 1200 / 624 },
   smallGarden: { width: '66%', alignSelf: 'center' },
   sheet: {
     borderRadius: 28,

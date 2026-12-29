@@ -1,0 +1,61 @@
+{
+  "aspect": 1.92184,
+  "pets": [
+    {
+      "name": "bunny",
+      "left": 0.12334,
+      "top": 0,
+      "width": 0.12909,
+      "height": 0.41376
+    },
+    {
+      "name": "fox",
+      "left": 0.3298,
+      "top": 0.05862,
+      "width": 0.14324,
+      "height": 0.35429
+    },
+    {
+      "name": "penguin",
+      "left": 0.54156,
+      "top": 0.06967,
+      "width": 0.12644,
+      "height": 0.34325
+    },
+    {
+      "name": "owl",
+      "left": 0.74757,
+      "top": 0.07392,
+      "width": 0.13086,
+      "height": 0.33985
+    },
+    {
+      "name": "dog",
+      "left": 0.07515,
+      "top": 0.40782,
+      "width": 0.16401,
+      "height": 0.34834
+    },
+    {
+      "name": "chick",
+      "left": 0.31653,
+      "top": 0.37978,
+      "width": 0.13793,
+      "height": 0.37468
+    },
+    {
+      "name": "frog",
+      "left": 0.54023,
+      "top": 0.40952,
+      "width": 0.14854,
+      "height": 0.34494
+    },
+    {
+      "name": "cat",
+      "left": 0.77011,
+      "top": 0.37893,
+      "width": 0.14633,
+      "height": 0.37723
+    }
+  ]
+}
