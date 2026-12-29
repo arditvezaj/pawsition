@@ -31,3 +31,6 @@ export function saveSolved(id: string) {
 
 export const loadBoard = (id: string) => read<Mark[] | null>(`board-${id}`, null);
 export const saveBoard = (id: string, cells: Mark[]) => write(`board-${id}`, cells);
+
+export const loadSoundOn = () => read<boolean>('sound', true);
+export const saveSoundOn = (on: boolean) => write('sound', on);
