@@ -15,6 +15,10 @@ type Props = {
   tint: Tint;
   onPress: () => void;
   disabled?: boolean;
+  /** Looks used up, but can still be pressed. */
+  faded?: boolean;
+  /** Read aloud in place of the label. */
+  spoken?: string;
   /** The sound of what the button does replaces the plain click. */
   quiet?: boolean;
   compact?: boolean;
@@ -29,6 +33,8 @@ export function IconButton({
   tint,
   onPress,
   disabled = false,
+  faded = false,
+  spoken,
   quiet = false,
   compact = false,
 }: Props) {
@@ -38,7 +44,7 @@ export function IconButton({
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={label}
+      accessibilityLabel={spoken ?? label}
       disabled={disabled}
       onPress={() => {
         if (!quiet) playSound('button');
@@ -47,7 +53,7 @@ export function IconButton({
       onPressIn={() => setPressed(true)}
       onPressOut={() => setPressed(false)}
       pressRetentionOffset={16}
-      style={[styles.button, { opacity: disabled ? 0.45 : 1 }]}>
+      style={[styles.button, { opacity: disabled ? 0.45 : faded ? 0.65 : 1 }]}>
       <View style={[styles.edge, { backgroundColor: edge }]}>
         <Animated.View
           style={[

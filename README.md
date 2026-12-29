@@ -1,6 +1,6 @@
 # Pawsition
 
-A pet logic puzzle built with Expo. Put one pet in every row, column and garden, with no two pets touching. You have three hearts: each pet in a wrong square costs one, leaves a red cross there, and losing all three means a restart. The 40 levels are split into Easy, Medium, Hard and Expert, and some add pets with habits, such as an owl that only lives on the edge.
+A pet logic puzzle built with Expo. Put one pet in every row, column and garden, with no two pets touching. You have three hearts: each pet in a wrong square costs one, leaves a red cross there, and losing all three means a restart. Each puzzle has 1 to 4 hints depending on how hard it is, and finding three pets in a row earns a used one back. The 40 levels are split into Easy, Medium, Hard and Expert, and some add pets with habits, such as an owl that only lives on the edge.
 
 ## Run it
 
@@ -22,6 +22,7 @@ Scan the QR code with Expo Go on a phone, or press `w` for the browser.
 - `src/game`: puzzle generator, logic solver, hints and board rules (no UI code)
 - `src/game/habits.ts`: the special pet rules and their wording
 - `src/game/difficulty.ts`: which levels are in each difficulty, and in what order
+- `src/game/help.ts`: how many hints a puzzle gets, what they cost and how to earn one back
 - `src/screens`: home and play screens
 - `src/components/pet.tsx`: a pet, with its blink and spin
 - `src/game/praise.ts`: the kind words for each pet

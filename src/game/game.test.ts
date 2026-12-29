@@ -6,6 +6,7 @@ import { CROSS, EMPTY, PET, conflicts, findHint, gameReducer, isSolved, newGame,
 import { gardenShape } from '../screens/play/garden-shape.ts';
 import { dailySize, dateKey, streak } from './daily.ts';
 import { DIFFICULTIES, currentPlace, nextLevel, placeOf } from './difficulty.ts';
+import { freshHelp, hintsFor, noHintsText } from './help.ts';
 import { generatePuzzle } from './generator.ts';
 import { HABITS, isWater } from './habits.ts';
 import { solveByLogic } from './logic.ts';
@@ -146,7 +147,7 @@ test('the solution counter agrees that an all-free board has many solutions', ()
 
 test('following hints alone solves every level, and each hint is correct', () => {
   for (const p of levels) {
-    let game = newGame(p);
+    let game = newGame(p, null, 3, [], { ...freshHelp(p), left: 200, max: 200 });
     for (let i = 0; i < 200 && !isSolved(p, game.cells); i++) {
       game = gameReducer(game, { type: 'hint' });
       const changes = game.hint?.changes ?? [];
@@ -252,6 +253,58 @@ test('three mistakes lock the board until a restart', () => {
     assert.equal(gameReducer(game, action), game, action.type);
   }
   assert.deepEqual(gameReducer(game, { type: 'restart' }), newGame(p));
+});
+
+test('harder puzzles get more hints, always from 1 to 4', () => {
+  const byWork = levels.map((p) => ({ work: solveByLogic(p).difficulty, hints: hintsFor(p) }));
+  byWork.sort((a, b) => a.work - b.work);
+  byWork.slice(1).forEach(({ hints }, i) => assert.ok(hints >= byWork[i].hints));
+  assert.deepEqual([...new Set(byWork.map(({ hints }) => hints))], [1, 2, 3, 4]);
+});
+
+test('a hint costs one, seeing it again or a tidy-up tip costs nothing, and they run out', () => {
+  const ask = (g: ReturnType<typeof newGame>) => gameReducer(g, { type: 'hint' });
+  for (const p of levels) {
+    let game = newGame(p);
+    let paid = 0;
+    for (let i = 0; i < 200 && !game.outOfHints && !isSolved(p, game.cells); i++) {
+      const before = game.help.left;
+      game = ask(game);
+      if (game.outOfHints) break;
+      assert.ok(game.hint);
+      assert.equal(game.help.left, game.hint.free ? before : before - 1);
+      if (!game.hint.free) paid++;
+      const again = ask(gameReducer(game, { type: 'closeHint' }));
+      assert.equal(again.help.left, game.help.left, 'the same hint is only paid for once');
+      game = gameReducer(again, { type: 'applyHint' });
+    }
+    assert.ok(paid <= hintsFor(p), 'pets placed by a hint never earn one back');
+    assert.ok(game.outOfHints || isSolved(p, game.cells));
+    if (!game.outOfHints) continue;
+    assert.deepEqual([game.help.left, game.hint], [0, null]);
+    assert.equal(gameReducer(game, { type: 'undo' }).help.left, 0, 'undo gives no hint back');
+  }
+});
+
+test('three pets in a row earn a used hint back, and a mistake starts the count again', () => {
+  const p = levels[19];
+  const wrong = p.regions.findIndex((_, c) => !p.solution.includes(c));
+  const used = { ...freshHelp(p), left: 0 };
+  const start = newGame(p, null, 3, [], used);
+  const place = (g: ReturnType<typeof newGame>, ...cells: number[]) =>
+    cells.reduce((state, cell) => gameReducer(state, { type: 'placePet', cell }), g);
+  const [a, b, c, d, e] = p.solution;
+  const three = place(start, a, b, c);
+  assert.deepEqual([three.help.left, three.found?.earnedHint], [1, true]);
+  assert.equal(place(start, a, b, wrong, c, d).help.left, 0);
+  assert.equal(place(start, a, b, wrong, c, d, e).help.left, 1);
+  let farm = start;
+  for (let i = 0; i < 5; i++) farm = gameReducer(place(farm, a), { type: 'undo' });
+  assert.deepEqual([farm.help.left, farm.help.streak], [0, 1], 'the same pet only counts once');
+  const full = place(newGame(p), a, b, c, d);
+  assert.equal(full.help.left, full.help.max, 'never more than the puzzle started with');
+  assert.match(noHintsText(used, 8), /3 pets in a row/);
+  assert.match(noHintsText(used, 2), /nearly there/);
 });
 
 test('finding pets counts up and undo takes the last one back', () => {

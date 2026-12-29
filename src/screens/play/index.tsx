@@ -10,7 +10,8 @@ import { RoundButton } from '@/components/round-button';
 import { SoundButton } from '@/components/sound-button';
 import { CROSS, conflicts, gameReducer, isSolved, newGame, petsHome, problem } from '@/game/board';
 import { HABIT_TEXT, petAt } from '@/game/habits';
-import { progressText, winTitle } from '@/game/praise';
+import { noHintsText } from '@/game/help';
+import { earnedText, progressText, winTitle } from '@/game/praise';
 import type { Puzzle } from '@/game/puzzle';
 import { loadBoard, saveBoard, saveSolved } from '@/storage';
 import { playFound, playSound, readySounds } from '@/sound';
@@ -49,10 +50,10 @@ export function Play({ id, title, puzzle, keep, nextLabel, onNext, onHome }: Pro
   const window = useWindowDimensions();
   const [game, dispatch] = useReducer(gameReducer, null, () => {
     const saved = keep ? loadBoard(id) : null;
-    return newGame(puzzle, saved?.cells, saved?.hearts, saved?.misses);
+    return newGame(puzzle, saved?.cells, saved?.hearts, saved?.misses, saved?.help);
   });
 
-  const { cells, hint, hearts, miss, misses, found } = game;
+  const { cells, hint, help, outOfHints, hearts, miss, misses, found } = game;
   const lost = hearts <= 0;
   const solved = isSolved(puzzle, cells);
   /** Solved just now. Opening a puzzle solved earlier shows it without the party. */
@@ -79,7 +80,7 @@ export function Play({ id, title, puzzle, keep, nextLabel, onNext, onHome }: Pro
 
   useEffect(() => {
     if (!keep) return;
-    const save = () => saveBoard(id, { cells, hearts, misses });
+    const save = () => saveBoard(id, { cells, hearts, misses, help });
     if (solved) {
       pendingSave.current = null;
       saveSolved(id);
@@ -90,7 +91,7 @@ export function Play({ id, title, puzzle, keep, nextLabel, onNext, onHome }: Pro
     pendingSave.current = save;
     const timer = setTimeout(flushSave, SAVE_AFTER_MS);
     return () => clearTimeout(timer);
-  }, [id, keep, cells, hearts, misses, solved, flushSave]);
+  }, [id, keep, cells, hearts, misses, help, solved, flushSave]);
 
   useEffect(() => {
     // Leaving the puzzle or the app saves straight away.
@@ -123,6 +124,11 @@ export function Play({ id, title, puzzle, keep, nextLabel, onNext, onHome }: Pro
     playSound(lost ? 'lost' : 'miss');
     buzz(() => Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error));
   }, [miss, lost]);
+
+  useEffect(() => {
+    if (hint) playSound('hint');
+    else if (outOfHints) playSound('button');
+  }, [hint, outOfHints]);
 
   /** Marks tick softly, whether tapped or drawn. */
   const crosses = cells.filter((m) => m === CROSS).length;
@@ -177,7 +183,10 @@ export function Play({ id, title, puzzle, keep, nextLabel, onNext, onHome }: Pro
       : (hint?.text ??
         miss?.text ??
         trouble ??
-        (found ? progressText(petAt(puzzle, found.cell), puzzle.size - home) : null));
+        (outOfHints ? noHintsText(help, puzzle.size - home) : null) ??
+        (found
+          ? (found.earnedHint ? earnedText : progressText)(petAt(puzzle, found.cell), puzzle.size - home)
+          : null));
 
   return (
     <View style={styles.screen}>
@@ -322,11 +331,10 @@ export function Play({ id, title, puzzle, keep, nextLabel, onNext, onHome }: Pro
                   quiet
                   icon="hint"
                   tint="yellow"
-                  label="Hint"
-                  onPress={() => {
-                    playSound('hint');
-                    dispatch({ type: 'hint' });
-                  }}
+                  label={`Hint ${help.left}/${help.max}`}
+                  spoken={`Hint, ${help.left} of ${help.max} left`}
+                  faded={help.left === 0}
+                  onPress={() => dispatch({ type: 'hint' })}
                 />
               </>
             )}
